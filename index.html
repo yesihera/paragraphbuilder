@@ -1,0 +1,405 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Paragraph builder</title>
+<meta name="claude:search" content="A guided essay-writing tool for English learners. Pick a topic, choose agree or disagree, then fill in the blanks for introduction, two body paragraphs and conclusion while a live word count tracks each paragraph and the 200 to 250 word total. Includes an idea bank, an example essay and a copy button. Also called an essay planner or paragraph writing helper.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;700&display=swap">
+<style>
+/* Layout: one column "worksheet". Sticky word-count bar on top, then topic controls, idea bank, four paragraph cards, and the assembled essay. */
+:root{
+  --bg:#EEF2F7; --card:#FFFFFF; --ink:#13233A; --muted:#55657C; --line:#D3DCE8;
+  --accent:#1F4FD0; --accent-ink:#FFFFFF; --hl:#FFE27A; --hl-ink:#3B2F00;
+  --good:#1B7A4B; --good-bg:#DDF3E7; --warn:#9A5B00; --warn-bg:#FFEBC9; --bad:#A8261D; --bad-bg:#FBDAD6;
+  --field:#F7F9FC; --shadow:0 1px 2px rgba(19,35,58,.08);
+  --font-head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --font-body:"Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1726; --card:#16233A; --ink:#E6EDF8; --muted:#9FB0C9; --line:#2B3C58;
+    --accent:#7EA2FF; --accent-ink:#0B1730; --hl:#6B5A10; --hl-ink:#FFF1BC;
+    --good:#74D6A2; --good-bg:#16382A; --warn:#F2B866; --warn-bg:#40300F; --bad:#FF9D94; --bad-bg:#4A1F1B;
+    --field:#0F1B2E; --shadow:none; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1726; --card:#16233A; --ink:#E6EDF8; --muted:#9FB0C9; --line:#2B3C58;
+  --accent:#7EA2FF; --accent-ink:#0B1730; --hl:#6B5A10; --hl-ink:#FFF1BC;
+  --good:#74D6A2; --good-bg:#16382A; --warn:#F2B866; --warn-bg:#40300F; --bad:#FF9D94; --bad-bg:#4A1F1B;
+  --field:#0F1B2E; --shadow:none; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.5;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--card)}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px;min-width:0}
+h1,h2,h3{font-family:var(--font-head);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:1.7rem}
+h2{font-size:1.25rem}
+p{margin:0}
+button,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* sticky total */
+.total{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);border-bottom:1px solid var(--line);
+  margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+.total-in{max-width:760px;margin:0 auto}
+.total-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.total-num{font-family:var(--font-head);font-size:1.6rem;font-variant-numeric:tabular-nums}
+.total-num small{font-family:var(--font-body);font-size:.9rem;color:var(--muted);font-weight:400}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.85rem;font-weight:700}
+.pill.low{background:var(--warn-bg);color:var(--warn)}
+.pill.ok{background:var(--good-bg);color:var(--good)}
+.pill.high{background:var(--bad-bg);color:var(--bad)}
+.meter{position:relative;height:12px;border-radius:6px;background:var(--field);border:1px solid var(--line);margin-top:8px}
+.meter-fill{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--warn);transition:width .2s}
+.meter-fill.ok{background:var(--good)} .meter-fill.high{background:var(--bad)}
+.mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.6}
+.marklabels{position:relative;height:18px;font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.marklabels span{position:absolute;top:2px;transform:translateX(-50%)}
+
+.intro{padding-top:20px;display:flex;flex-direction:column;gap:6px}
+.intro p{color:var(--muted)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px;min-width:0}
+.controls{display:grid;gap:14px}
+label.lbl,.lbl{font-size:.85rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+select{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);min-height:44px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-weight:700}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.statement{font-family:var(--font-head);font-size:1.15rem;padding:12px 14px;border-left:6px solid var(--hl);background:var(--field);border-radius:4px}
+.banner{background:var(--hl);color:var(--hl-ink);border-radius:8px;padding:10px 12px;font-size:.95rem}
+
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--field);cursor:pointer;font-weight:700}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn:hover{filter:brightness(.96)}
+
+/* idea bank */
+details.bank summary{cursor:pointer;font-family:var(--font-head);font-size:1.25rem;min-height:32px}
+.ideas{display:grid;gap:10px;margin-top:12px}
+.idea{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--field);display:flex;flex-direction:column;gap:8px}
+.idea dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.95rem}
+.idea dt{font-weight:700;color:var(--muted)} .idea dd{margin:0;min-width:0}
+.idea .actions .btn{min-height:40px;padding:6px 12px;font-size:.95rem}
+
+/* paragraph cards */
+.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.target{font-size:.9rem;color:var(--muted)}
+.count{font-variant-numeric:tabular-nums;font-weight:700;display:flex;gap:8px;align-items:center}
+.field{display:flex;flex-direction:column;gap:6px}
+.field .tag{font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.field .start{align-self:flex-start;background:var(--hl);color:var(--hl-ink);border-radius:4px;padding:1px 8px;font-weight:700}
+textarea{width:100%;resize:none;overflow:hidden;min-height:48px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);line-height:1.45}
+textarea::placeholder{color:var(--muted);opacity:.8}
+.opt{font-weight:400;text-transform:none;letter-spacing:0}
+
+/* preview */
+.essay{display:flex;flex-direction:column;gap:12px;font-size:1.05rem;min-width:0;overflow-wrap:anywhere}
+.essay p.empty{color:var(--muted);font-style:italic}
+.foot{color:var(--muted);font-size:.9rem}
+.sr{position:absolute;left:-9999px}
+@media (prefers-reduced-motion:reduce){.meter-fill{transition:none}}
+@media (max-width:480px){h1{font-size:1.45rem}.card{padding:14px}}
+</style>
+
+<div class="total" aria-label="Total word count">
+  <div class="total-in">
+    <div class="total-row">
+      <div class="total-num"><span id="totalNum">0</span> <small>words of 200–250</small></div>
+      <span id="totalPill" class="pill low">Too short</span>
+    </div>
+    <div class="meter" role="img" id="meterImg" aria-label="Progress toward 250 words">
+      <div class="meter-fill" id="meterFill" style="width:0%"></div>
+      <div class="mark" style="left:80%"></div>
+      <div class="mark" style="left:100%;opacity:.0"></div>
+    </div>
+    <div class="marklabels" aria-hidden="true"><span style="left:0%;transform:none">0</span><span style="left:80%">200</span><span style="left:100%;transform:translateX(-100%)">250</span></div>
+  </div>
+</div>
+
+<main class="wrap">
+  <header class="intro">
+    <h1>Paragraph builder</h1>
+    <p>Choose a topic and your opinion. Fill in each yellow starter, then check your word count. Use the idea bank if you get stuck.</p>
+  </header>
+
+  <section class="card controls" aria-label="Topic and opinion">
+    <div>
+      <label class="lbl" for="topic">Topic</label>
+      <select id="topic"></select>
+    </div>
+    <div class="statement" id="statement"></div>
+    <div>
+      <div class="lbl" id="posLbl">My opinion</div>
+      <div class="seg" role="group" aria-labelledby="posLbl">
+        <button type="button" id="posAgree" aria-pressed="true">I agree</button>
+        <button type="button" id="posDisagree" aria-pressed="false">I disagree</button>
+      </div>
+    </div>
+    <div class="banner" id="sampleBanner" hidden>This is a short example, so it is below 200 words. Change every sentence into your own words and add detail until you reach 200–250 words. Press Clear all to start empty.</div>
+    <div class="actions">
+      <button type="button" class="btn" id="exampleBtn">Show example</button>
+      <button type="button" class="btn" id="clearBtn">Clear all</button>
+    </div>
+  </section>
+
+  <details class="card bank" id="bank" open>
+    <summary>Idea bank</summary>
+    <p class="foot" style="margin-top:8px">Pick an idea and add it to a body paragraph. Then change the words so they are yours.</p>
+    <div class="ideas" id="ideas"></div>
+  </details>
+
+  <div id="sections" class="wrap" style="gap:18px"></div>
+
+  <section class="card" aria-label="Your essay">
+    <div class="ph">
+      <h2>Your essay</h2>
+      <div class="actions"><button type="button" class="btn primary" id="copyBtn">Copy essay</button></div>
+    </div>
+    <div class="essay" id="essay"></div>
+    <p class="foot" id="copyMsg" role="status"></p>
+  </section>
+  <p class="foot">Word targets: introduction 30–40, each body paragraph 60–70, conclusion 30–40. Total 200–250. The test asks for about 250.</p>
+</main>
+
+<script>
+(function(){
+var TOPICS=[
+{n:"Phones",s:"People should spend less time on their phones.",g:"phones are a big part of our daily life",p:"people should spend less time on their phones",
+ a:{ir:"too much screen time hurts our health and our relationships",
+  i:[["too much phone use is bad for our health","looking at a screen for hours makes our eyes tired and keeps us awake at night","when I use my phone before bed, I sleep late and feel tired at school the next day"],
+     ["phones take away time from family and friends","people look at their screens instead of talking to each other","at many family dinners, everyone is on their phone and nobody speaks"],
+     ["less phone time gives us more time for useful activities","we can read, play sports or learn new skills instead of scrolling","my cousin stopped playing games for two hours a day and started learning the guitar"]],
+  r:["we feel more rested and can pay attention in class","families talk more and feel closer"],
+  sm:"less phone time is good for our health and our family life",fi:"we should use phones as a tool, not as a way to fill every minute"},
+ d:{ir:"phones help us learn, work and stay in touch",
+  i:[["phones are very useful for learning","we can find information and watch lessons in a few seconds","when I do not understand my homework, I watch a video lesson on my phone"],
+     ["phones help us stay in contact with people","we can talk to family and friends at any time, even when they live far away","my brother studies in another city, and we video call every weekend"],
+     ["phones make daily life easier","we can use them for maps, payments and tickets","I use a map app to find my way and a payment app to buy lunch"]],
+  r:["we learn faster and understand our lessons better","we feel close to our family even when we are far away"],
+  sm:"phones help us learn and stay close to people",fi:"the important thing is to use phones wisely, not to use them less"}},
+{n:"Exercise",s:"Everyone should do some exercise every day.",g:"many people sit down for most of the day",p:"everyone should do some exercise every day",
+ a:{ir:"exercise keeps our body and mind healthy",
+  i:[["exercise keeps our body strong","it helps the heart and muscles work well and lowers the risk of illness","my grandfather walks for thirty minutes every morning, and he is rarely sick"],
+     ["exercise is good for our mind","it reduces stress and helps us feel happy","after a football game with my friends, I always feel relaxed and ready to study"],
+     ["exercise can be simple and cheap","we do not need special equipment to stay active","walking to school or doing stretches at home costs nothing"]],
+  r:["we have a lower risk of illness and more energy","we feel calmer and can concentrate better"],
+  sm:"daily exercise is good for the body and the mind",fi:"even ten minutes a day can make a big difference"},
+ d:{ir:"some people are too busy or tired to exercise every day",
+  i:[["many people have very little free time","after school or work, they have to study, cook and do housework","my aunt works ten hours a day, so she only has time to rest at night"],
+     ["the body needs rest too","exercising every day without a break can cause injuries","athletes usually take one or two rest days a week to avoid pain"],
+     ["people can stay healthy in other ways","good food and enough sleep are also important for health","my neighbour exercises three times a week and eats well, and he is healthy"]],
+  r:["people should not feel bad when they cannot exercise every day","a rest day can be as important as a workout"],
+  sm:"daily exercise is not possible for everyone, and rest matters too",fi:"a few times a week is enough for most people"}},
+{n:"Books and videos",s:"Reading books is better than watching videos.",g:"we can learn and relax in many different ways",p:"reading books is better than watching videos",
+ a:{ir:"books help us learn more deeply and think more clearly",
+  i:[["reading helps us learn new words","books use a wide range of vocabulary, and we can reread difficult parts","after I read a novel in English, I learned many new words that I now use in class"],
+     ["reading is better for our concentration","we must focus on the page and use our imagination","when I read for an hour, I feel calm, but short videos make my mind jump"],
+     ["reading is better for our eyes and sleep","a book does not give off strong light like a screen","I read a paper book before bed and fall asleep quickly"]],
+  r:["our English gets better and we can write more clearly","we can study for longer without getting tired"],
+  sm:"books help us learn words and focus better",fi:"reading a few pages every day is a good habit for everyone"},
+ d:{ir:"videos are easier to understand and more fun for many people",
+  i:[["videos explain things clearly","we can see and hear how something works","I learned to make fried rice by watching a cooking video, and it was easier than reading a recipe"],
+     ["videos save time","we can learn a lot in just a few minutes","a five-minute video helped me understand a science topic before a test"],
+     ["videos are available everywhere and often free","we can watch them on a phone at any time","on the bus, I watch short lessons on my phone"]],
+  r:["we can learn new skills quickly and enjoy the process","we can use our spare time to learn something new"],
+  sm:"videos are clear, quick and easy to find",fi:"both are useful, but videos suit busy people better"}},
+{n:"Public transport",s:"Cities should have more public transport and fewer cars.",g:"many big cities have heavy traffic",p:"cities should have more public transport and fewer cars",
+ a:{ir:"it makes travel faster, cleaner and cheaper",
+  i:[["public transport reduces traffic jams","one bus or train can carry as many people as dozens of cars","in Jakarta, the MRT lets people avoid the long jams on the main roads"],
+     ["public transport is better for the air","fewer cars means less smoke and cleaner air","streets near bus-only lanes often have less pollution than streets full of cars"],
+     ["public transport is cheaper for people","they do not need to pay for fuel, parking or repairs","my father spends less money by taking the train to work than by driving"]],
+  r:["people reach work faster and the city is quieter","the city is cleaner and healthier for everyone"],
+  sm:"public transport saves time, money and clean air",fi:"better public transport makes a city more comfortable for everyone"},
+ d:{ir:"cars are more comfortable and flexible, and many people depend on them",
+  i:[["cars are more convenient","people can leave at any time and go directly to their destination","my family can go to my grandparents' village by car, but there is no train there"],
+     ["public transport is often crowded and late","people lose time waiting and standing","my friend waits forty minutes for a bus every morning and is often late to school"],
+     ["many people need cars for work","some jobs need people to carry goods or travel to many places","delivery drivers and shop owners cannot do their work on a bus"]],
+  r:["people can plan their day in the way that suits them","many people arrive late and feel stressed"],
+  sm:"cars are flexible, and many jobs need them",fi:"cities should improve public transport, but cars still have an important place"}},
+{n:"Cooking at home",s:"Cooking at home is better than eating at restaurants.",g:"people today have many choices for their meals",p:"cooking at home is better than eating at restaurants",
+ a:{ir:"home food is healthier and cheaper",
+  i:[["home cooking is healthier","we choose fresh food and use less oil, sugar and salt","when my mother cooks vegetable soup, we eat more vegetables than when we eat out"],
+     ["cooking at home saves money","buying ingredients costs less than paying for restaurant meals every day","a family dinner at a restaurant costs as much as three home-cooked dinners"],
+     ["cooking at home brings the family together","we can cook, eat and talk together","every Sunday my family cooks together, and we laugh a lot"]],
+  r:["our family stays healthy and full of energy","we can spend the extra money on other important things"],
+  sm:"home cooking is healthier and cheaper",fi:"cooking at home is a good habit for health, money and family"},
+ d:{ir:"restaurants save time and give us more choices",
+  i:[["restaurants save time","after a long day, people are too tired to shop and cook","my parents come home at seven, so ordering food saves them an hour"],
+     ["restaurants offer more variety","we can try dishes that are difficult to make at home","I tried Japanese ramen at a restaurant, but I cannot cook it at home"],
+     ["eating out is a good way to meet people","friends and families can enjoy a special day together","we celebrated my birthday at a restaurant with all my friends"]],
+  r:["they can rest and spend more time with their family","we can enjoy new tastes and learn about other cultures"],
+  sm:"restaurants save time and offer more variety",fi:"eating out is a useful choice, especially for busy people"}},
+{n:"Travel",s:"Travelling is the best way to learn about the world.",g:"more people can travel than ever before",p:"travelling is the best way to learn about the world",
+ a:{ir:"we see and feel things that books cannot show us",
+  i:[["travelling lets us see real places","we see the culture, food and daily life ourselves","when I visited Yogyakarta, I learned about batik by watching people make it"],
+     ["travelling helps us meet new people","we can learn from people with different ideas and customs","on a trip to Bali, I made friends from three countries"],
+     ["travelling teaches us to solve problems","we must plan, ask for help and make decisions","when we missed a train, my cousin and I had to find a new way to the hotel"]],
+  r:["we understand other cultures much better","we become friends with people from different countries"],
+  sm:"travelling shows us real places and real people",fi:"one trip can teach us more than many lessons"},
+ d:{ir:"we can learn a lot at home, and travelling costs money and time",
+  i:[["travelling is expensive","tickets, hotels and food cost a lot of money","a family holiday abroad can cost more than several months of school fees"],
+     ["we can learn from books and the internet","documentaries and websites show places all over the world","I watched a video about Japan and learned about its festivals without leaving my room"],
+     ["travelling takes a lot of time","students and workers cannot leave school or work for long","my father can only take a few days of holiday each year"]],
+  r:["many families cannot travel often","we can learn about the whole world at a low cost"],
+  sm:"travelling costs a lot and we can learn at home",fi:"travelling is nice, but it is not the only way to learn"}}
+];
+
+var SEC=[
+ {k:"intro",name:"Introduction",min:30,max:40,f:[
+   {t:"Big idea",pre:function(){return "These days, ";},ph:"write a general idea about the topic",id:"g"},
+   {t:"Topic",pre:function(){return "Some people say that ";},ph:"write the topic in your own words",id:"p"},
+   {t:"My opinion and reason",pre:function(s){return "I "+(s.pos==="a"?"agree":"disagree")+" with this view because ";},ph:"give your main reason",id:"ir"}]},
+ {k:"b1",name:"Body paragraph 1",min:60,max:70,f:[
+   {t:"Point",pre:function(){return "First, ";},ph:"your first main point"},
+   {t:"Reason",pre:function(){return "This is important because ";},ph:"explain why your point is true"},
+   {t:"Example",pre:function(){return "For example, ";},ph:"a real example from your life or from people you know"},
+   {t:"Result",opt:1,pre:function(){return "As a result, ";},ph:"what happens because of this"},
+   {t:"More detail",opt:1,pre:function(){return "This means that ";},ph:"add one more idea if you need more words"}]},
+ {k:"b2",name:"Body paragraph 2",min:60,max:70,f:[
+   {t:"Point",pre:function(){return "In addition, ";},ph:"your second main point"},
+   {t:"Reason",pre:function(){return "This is important because ";},ph:"explain why your point is true"},
+   {t:"Example",pre:function(){return "For example, ";},ph:"a real example from your life or from people you know"},
+   {t:"Result",opt:1,pre:function(){return "As a result, ";},ph:"what happens because of this"},
+   {t:"More detail",opt:1,pre:function(){return "This means that ";},ph:"add one more idea if you need more words"}]},
+ {k:"con",name:"Conclusion",min:30,max:40,f:[
+   {t:"Opinion and summary",pre:function(s){return "In conclusion, I "+(s.pos==="a"?"agree":"disagree")+" with this view because ";},ph:"repeat your two reasons in a short way"},
+   {t:"Final thought",pre:function(){return "Overall, I believe that ";},ph:"a last idea about the future or about what people should do"}]}
+];
+
+var KEY="paragraphBuilder.v1";
+var st={topic:0,pos:"a",drafts:{}};
+var $=function(id){return document.getElementById(id);};
+
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&typeof o.topic==="number"&&o.drafts){st=o;if(!TOPICS[st.topic])st.topic=0;if(st.pos!=="a"&&st.pos!=="d")st.pos="a";}}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
+function dkey(){return st.topic+"|"+st.pos;}
+function blank(){var v={};SEC.forEach(function(s){v[s.k]=s.f.map(function(){return "";});});return {v:v,sample:false};}
+function sample(){
+  var T=TOPICS[st.topic],P=T[st.pos],d=blank();
+  d.v.intro=[T.g,T.p,P.ir];
+  d.v.b1=[P.i[0][0],P.i[0][1],P.i[0][2],P.r[0],""];
+  d.v.b2=[P.i[1][0],P.i[1][1],P.i[1][2],P.r[1],""];
+  d.v.con=[P.sm,P.fi];
+  d.sample=true;return d;
+}
+function draft(){var k=dkey();if(!st.drafts[k]){st.drafts[k]=sample();}return st.drafts[k];}
+
+function words(s){var t=s.trim();return t?t.split(/\s+/).length:0;}
+function sentence(pre,txt){
+  var t=txt.trim();if(!t)return "";
+  var s=pre+t;if(!/[.!?]$/.test(s))s+=".";
+  return s;
+}
+function paragraph(sec,d){
+  return sec.f.map(function(f,i){return sentence(f.pre(st),d.v[sec.k][i]);}).filter(Boolean).join(" ");
+}
+function status(n,min,max){return n<min?"low":(n>max?"high":"ok");}
+var LABEL={low:"Too short",ok:"Good length",high:"A bit long"};
+
+function build(){
+  var sel=$("topic");
+  TOPICS.forEach(function(t,i){var o=document.createElement("option");o.value=i;o.textContent=t.n;sel.appendChild(o);});
+  var box=$("sections");
+  SEC.forEach(function(sec){
+    var c=document.createElement("section");c.className="card";c.id="sec-"+sec.k;
+    var h='<div class="ph"><h2>'+sec.name+'</h2><div class="count"><span id="n-'+sec.k+'">0</span> words <span class="pill low" id="p-'+sec.k+'">Too short</span></div></div>'+
+      '<div class="target">Aim for '+sec.min+'–'+sec.max+' words.</div>';
+    sec.f.forEach(function(f,i){
+      var id="f-"+sec.k+"-"+i;
+      h+='<div class="field"><label for="'+id+'" class="tag">'+f.t+(f.opt?' <span class="opt">(optional)</span>':'')+'</label>'+
+        '<span class="start" id="s-'+sec.k+'-'+i+'"></span>'+
+        '<textarea id="'+id+'" rows="1" placeholder="'+f.ph+'" data-k="'+sec.k+'" data-i="'+i+'"></textarea></div>';
+    });
+    c.innerHTML=h;box.appendChild(c);
+  });
+  box.addEventListener("input",function(e){
+    var t=e.target;if(t.tagName!=="TEXTAREA")return;
+    var d=draft();d.v[t.dataset.k][+t.dataset.i]=t.value;d.sample=false;
+    grow(t);update();save();
+  });
+}
+function grow(t){t.style.height="auto";t.style.height=(t.scrollHeight+2)+"px";}
+
+function fill(){
+  var T=TOPICS[st.topic],d=draft();
+  $("topic").value=st.topic;
+  $("statement").textContent=T.s;
+  $("posAgree").setAttribute("aria-pressed",st.pos==="a");
+  $("posDisagree").setAttribute("aria-pressed",st.pos==="d");
+  SEC.forEach(function(sec){sec.f.forEach(function(f,i){
+    $("s-"+sec.k+"-"+i).textContent=f.pre(st).trim()+" …";
+    var ta=$("f-"+sec.k+"-"+i);ta.value=d.v[sec.k][i];grow(ta);
+  });});
+  renderIdeas();update();
+}
+function renderIdeas(){
+  var P=TOPICS[st.topic][st.pos],box=$("ideas");box.innerHTML="";
+  P.i.forEach(function(it,n){
+    var el=document.createElement("div");el.className="idea";
+    el.innerHTML='<dl><dt>Point</dt><dd></dd><dt>Reason</dt><dd></dd><dt>Example</dt><dd></dd></dl>'+
+      '<div class="actions"><button type="button" class="btn" data-b="b1">Use in body 1</button><button type="button" class="btn" data-b="b2">Use in body 2</button></div>';
+    var dd=el.querySelectorAll("dd");for(var j=0;j<3;j++)dd[j].textContent=it[j];
+    el.querySelectorAll("button").forEach(function(b){b.addEventListener("click",function(){useIdea(n,b.dataset.b);});});
+    box.appendChild(el);
+  });
+}
+function useIdea(n,b){
+  var d=draft(),it=TOPICS[st.topic][st.pos].i[n];
+  d.v[b][0]=it[0];d.v[b][1]=it[1];d.v[b][2]=it[2];d.v[b][3]="";d.sample=false;
+  fill();save();
+  var el=$("sec-"+b);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function update(){
+  var d=draft(),total=0,html="";
+  SEC.forEach(function(sec){
+    var p=paragraph(sec,d),n=words(p),s=status(n,sec.min,sec.max);total+=n;
+    $("n-"+sec.k).textContent=n;
+    var pl=$("p-"+sec.k);pl.className="pill "+(n===0?"low":s);pl.textContent=n===0?"Not started":LABEL[s];
+    html+=p?'<p></p>':'<p class="empty"></p>';
+  });
+  var box=$("essay");box.innerHTML=html;
+  var ps=box.children;
+  SEC.forEach(function(sec,i){var p=paragraph(sec,d);ps[i].textContent=p||(sec.name+" is empty.");});
+  $("totalNum").textContent=total;
+  var s=status(total,200,250),tp=$("totalPill");
+  tp.className="pill "+s;tp.textContent=total===0?"Not started":(s==="low"?"Too short: "+(200-total)+" more to reach 200":(s==="ok"?"In the 200–250 range":"Over 250: cut "+(total-250)));
+  var f=$("meterFill");f.style.width=Math.min(100,total/250*100)+"%";f.className="meter-fill "+(total===0?"":s);
+  $("meterImg").setAttribute("aria-label",total+" words. Target 200 to 250.");
+  $("sampleBanner").hidden=!d.sample;
+}
+
+function init(){
+  load();build();
+  $("topic").addEventListener("change",function(e){st.topic=+e.target.value;fill();save();});
+  $("posAgree").addEventListener("click",function(){st.pos="a";fill();save();});
+  $("posDisagree").addEventListener("click",function(){st.pos="d";fill();save();});
+  $("exampleBtn").addEventListener("click",function(){st.drafts[dkey()]=sample();fill();save();});
+  var ct=null,cb=$("clearBtn");
+  cb.addEventListener("click",function(){
+    if(!ct){cb.textContent="Press again to clear";ct=setTimeout(function(){cb.textContent="Clear all";ct=null;},3000);return;}
+    clearTimeout(ct);ct=null;cb.textContent="Clear all";
+    st.drafts[dkey()]=blank();fill();save();
+  });
+  $("copyBtn").addEventListener("click",copy);
+  fill();
+}
+function essayText(){var d=draft();return SEC.map(function(s){return paragraph(s,d);}).filter(Boolean).join("\n\n");}
+function copy(){
+  var txt=essayText(),msg=$("copyMsg");
+  if(!txt){msg.textContent="Write something first.";return;}
+  function fallback(){
+    var r=document.createRange();r.selectNodeContents($("essay"));
+    var sl=window.getSelection();sl.removeAllRanges();sl.addRange(r);
+    msg.textContent="Your essay is selected. Press Ctrl+C (or Copy on your phone).";
+  }
+  try{
+    navigator.clipboard.writeText(txt).then(function(){msg.textContent="Copied. Paste it into your document.";},fallback);
+  }catch(e){fallback();}
+}
+init();
+})();
+</script>
+
+</body></html>
